@@ -1,0 +1,130 @@
+﻿@page
+@model Quiz.Pages.IndexModel
+@{
+    ViewData["Title"] = "Quiz de Programação";
+}
+
+<div class="quiz-card">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <h5 class="m-0">Quiz de Programação</h5>
+        <span id="progressLabel" class="text-muted small"></span>
+    </div>
+
+    <div class="progress mb-3" style="height: 8px;">
+        <div id="progressBar" class="progress-bar" role="progressbar" style="width: 0%"></div>
+    </div>
+
+    <div id="quizContainer" class="fade-in"></div>
+
+    <div id="msg" class="text-danger mt-2 d-none">Selecione uma opção para continuar.</div>
+
+    <div class="mt-4 d-flex justify-content-between">
+        <button id="prevBtn" class="btn btn-outline-secondary" type="button" onclick="prevQuestion()" disabled>
+            ← Anterior
+        </button>
+        <button id="nextBtn" class="btn btn-primary" type="button" onclick="nextQuestion()">
+            Próxima →
+        </button>
+    </div>
+</div>
+
+<script>
+    const questions = @Html.Raw(
+        System.Text.Json.JsonSerializer.Serialize(
+            Model.Questions,
+            new System.Text.Json.JsonSerializerOptions { PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase }
+        )
+    );
+
+    let current = 0;
+    const answers = {};  // { questionId: optionIndex }
+
+    function render() {
+        const q = questions[current];
+        const container = document.getElementById("quizContainer");
+
+        let html = `<h6 class="mb-3">${q.text}</h6>`;
+        q.options.forEach((opt, i) => {
+            const checked = answers[q.id] === i ? "checked" : "";
+            html += `
+                <div class="form-check mb-2">
+                    <input class="form-check-input" id="opt${q.id}_${i}" type="radio" name="q${q.id}" value="${i}" ${checked}
+                           onchange="answers[${q.id}] = ${i}; hideMsg();">
+                    <label class="form-check-label" for="opt${q.id}_${i}">${opt}</label>
+                </div>`;
+        });
+
+        container.classList.remove("fade-in");
+        container.innerHTML = html;
+        
+        requestAnimationFrame(() => container.classList.add("fade-in"));
+
+        // UI de navegação
+        document.getElementById("prevBtn").disabled = current === 0;
+        document.getElementById("nextBtn").textContent = current === questions.length - 1 ? "Finalizar" : "Próxima →";
+
+        // Progresso
+        const pct = Math.round(((current) / questions.length) * 100);
+        document.getElementById("progressBar").style.width = `${pct}%`;
+        document.getElementById("progressLabel").textContent = `Pergunta ${current + 1} de ${questions.length}`;
+    }
+
+    function showMsg() {
+        document.getElementById("msg").classList.remove("d-none");
+    }
+    function hideMsg() {
+        document.getElementById("msg").classList.add("d-none");
+    }
+
+    function nextQuestion() {
+        const q = questions[current];
+        if (answers[q.id] === undefined) { showMsg(); return; }
+
+        if (current < questions.length - 1) {
+            current++;
+            render();
+        } else {
+            showResult();
+        }
+    }
+
+    function prevQuestion() {
+        if (current > 0) {
+            current--;
+            render();
+        }
+    }
+
+    function showResult() {
+        let score = 0;
+        let html = `<div class="text-center">
+                        <h4 class="mb-3">Resultado</h4>
+                        <p class="lead">Confira seus acertos abaixo.</p>
+                    </div>
+                    <ul class="list-group">`;
+
+        questions.forEach(q => {
+            const user = answers[q.id];
+            const ok = user === q.correctOption;
+            if (ok) score++;
+
+            html += `<li class="list-group-item ${ok ? 'list-group-item-success' : 'list-group-item-danger'}">
+                        <strong>${q.text}</strong><br>
+                        Sua resposta: ${user !== undefined ? q.options[user] : "<em>Não respondida</em>"}<br>
+                        Correta: ${q.options[q.correctOption]}
+                     </li>`;
+        });
+
+        html += `</ul>
+                 <div class="text-center mt-3">
+                    <h5>Você acertou <strong>${score}</strong> de <strong>${questions.length}</strong>.</h5>
+                    <button class="btn btn-primary mt-2" onclick="restart()">Tentar novamente</button>
+                 </div>`;
+
+        document.querySelector(".quiz-card").innerHTML = html;
+    }
+
+    function restart() { window.location.reload(); }
+
+    render();
+</script>
